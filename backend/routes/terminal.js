@@ -2,6 +2,15 @@ import express from "express";
 import auth from "../middleware/auth.js";
 import Room from "../models/Room.js";
 import { defaultDockerRunner, SUPPORTED_LANGUAGES } from "../services/dockerRunner.js";
+import { defaultJudge0Runner } from "../services/judge0Runner.js";
+
+function selectDefaultRunner() {
+  const mode = String(process.env.RUNNER_MODE || "").trim().toLowerCase();
+  if (mode === "judge0" || (!mode && process.env.JUDGE0_API_URL)) {
+    return defaultJudge0Runner;
+  }
+  return defaultDockerRunner;
+}
 
 const MAX_CODE_BYTES = 200_000;
 const MAX_STDIN_BYTES = 64_000;
@@ -27,11 +36,11 @@ async function getRoomRole(roomIdOrCode, userId) {
 export function createTerminalRouter(options = {}) {
   const localRouter = express.Router();
   localRouter.use(auth);
-  const runner = options.runner || defaultDockerRunner;
+  const getRunner = () => options.runner || selectDefaultRunner();
 
   localRouter.get("/status", async (_req, res) => {
     try {
-      const availability = await runner.checkAvailability();
+      const availability = await getRunner().checkAvailability();
       return res.json({
         available: Boolean(availability?.available),
         reason: availability?.reason || null,
@@ -74,7 +83,7 @@ export function createTerminalRouter(options = {}) {
         }
       }
 
-      const result = await runner.run({
+      const result = await getRunner().run({
         code,
         language,
         stdin: normalizedStdin,
