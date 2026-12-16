@@ -17,6 +17,15 @@ function toBase64(text) {
   return Buffer.from(String(text ?? ""), "utf8").toString("base64");
 }
 
+function normalizeJavaForJudge0(code) {
+  const source = String(code ?? "");
+  const match = source.match(/\bpublic\s+class\s+([A-Za-z_]\w*)/);
+  if (!match || match[1] === "Main") return source;
+  const className = match[1];
+  const withoutPublic = source.replace(/\bpublic\s+(class\s+[A-Za-z_]\w*)/, "$1");
+  return `${withoutPublic}\npublic class Main { public static void main(String[] args) throws Exception { ${className}.main(args); } }\n`;
+}
+
 function fromBase64(b64) {
   if (!b64 || typeof b64 !== "string") return "";
   return Buffer.from(b64, "base64").toString("utf8");
@@ -161,12 +170,13 @@ export function createJudge0Runner(options = {}) {
 
     try {
       const url = `${apiUrl}/submissions?base64_encoded=true&wait=true`;
+      const preparedCode = language === "java" ? normalizeJavaForJudge0(code) : code;
       const response = await fetchFn(url, {
         method: "POST",
         headers: buildHeaders(apiUrl, apiKey, apiHost),
         body: JSON.stringify({
           language_id: langIdFn(),
-          source_code: toBase64(code),
+          source_code: toBase64(preparedCode),
           stdin: toBase64(stdin),
           cpu_time_limit: Math.max(1, Math.min(15, Math.ceil(timeoutMs / 1000))),
           wall_time_limit: Math.max(2, Math.min(20, Math.ceil(timeoutMs / 1000) + 5)),
