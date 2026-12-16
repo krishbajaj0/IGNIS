@@ -1,0 +1,23 @@
+{
+  "name": "ignis-backend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "check": "node --check server.js && node --check db.js && node --check middleware/auth.js && node --check models/File.js && node --check models/Room.js && node --check models/User.js && node --check routes/auth.js && node --check routes/files.js && node --check routes/rooms.js && node --check routes/terminal.js && node --check services/dockerRunner.js && node --check sockets/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "esbuild": "^0.28.0",
+    "express": "^5.2.1",
+    "ignis": "file:..",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.6.0",
+    "socket.io": "^4.8.3"
+  }
+}
