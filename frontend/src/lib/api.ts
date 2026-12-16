@@ -1,3 +1,11 @@
+// Optional backend origin for cross-origin deployments (e.g. Render Static Site).
+// Empty in local dev so requests stay relative through the Vite proxy.
+const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 // Stable per-tab identifier so same-account sibling tabs receive each other's
 // confirmed HTTP save broadcasts while the originating tab ignores its own echo.
 export const CLIENT_ID =
@@ -12,7 +20,7 @@ function getAuthHeaders() {
 }
 
 async function request(path, options) {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     ...options,
     credentials: "include",
     headers: {
@@ -154,7 +162,7 @@ export const api = {
     fileName?: string;
     roomId?: string;
   }) => {
-    const res = await fetch("/api/terminal/execute", {
+    const res = await fetch(apiUrl("/api/terminal/execute"), {
       method: "POST",
       credentials: "include",
       headers: {

@@ -18,10 +18,14 @@ dotenv.config({ path: path.resolve(__dirname, ".env") });
 
 const app = express();
 const allowedOriginPattern = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
+const normalizedClientOrigin = process.env.CLIENT_ORIGIN
+  ? process.env.CLIENT_ORIGIN.trim().replace(/\/+$/, "")
+  : "";
+
 const allowedOrigins = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
-  ...(process.env.CLIENT_ORIGIN ? [process.env.CLIENT_ORIGIN] : []),
+  ...(normalizedClientOrigin ? [normalizedClientOrigin] : []),
 ]);
 
 const corsOptions = {
@@ -40,6 +44,10 @@ app.use(
   cors(corsOptions)
 );
 app.use(express.json());
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
 
 app.use("/api/auth", authRoutes);
 app.use("/api/rooms", roomsRoutes);
