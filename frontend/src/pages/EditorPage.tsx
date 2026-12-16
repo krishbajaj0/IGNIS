@@ -85,6 +85,7 @@ const EditorPage = () => {
   const saveFile = useEditorStore((state) => state.saveFile);
   const saveStates = useEditorStore((state) => state.saveStates);
   const setFileLanguage = useEditorStore((state) => state.setFileLanguage);
+  const setActiveFile = useEditorStore((state) => state.setActiveFile);
   const activeFileId = useEditorStore((state) => state.activeFileId);
   const files = useEditorStore((state) => state.files);
   const activeFile = useMemo(
@@ -339,13 +340,71 @@ const EditorPage = () => {
     const roomName = newRoomName.trim() || `Room ${new Date().toLocaleTimeString()}`;
     setIsCreatingRoom(true);
     try {
+      // Snapshot standalone files before switching into the new room so they carry over.
+      const standaloneSnapshot = !isInRoom ? [...files] : [];
+      const previousActiveId = !isInRoom ? activeFileId : "";
+
       const room = await api.createRoom({ name: roomName });
       setRoomContext({
         roomDbId: room._id,
         roomCode: room.roomId,
         roomRole: "owner",
       });
-      loadRoomFiles([]);
+
+      const createdDocs: any[] = [];
+      const idMap = new Map<string, string>();
+      if (standaloneSnapshot.length > 0) {
+        const remainingFolders = standaloneSnapshot.filter((n) => n.type === "folder");
+        while (remainingFolders.length > 0) {
+          let progressed = false;
+          for (let i = 0; i < remainingFolders.length; i++) {
+            const folder = remainingFolders[i];
+            if (folder.parentId && !idMap.has(folder.parentId)) continue;
+            try {
+              const doc = await api.createFile({
+                name: folder.name,
+                type: "folder",
+                content: "",
+                language: undefined,
+                parentId: folder.parentId ? idMap.get(folder.parentId) || null : null,
+                roomId: room._id,
+              });
+              idMap.set(folder.id, String(doc._id || doc.id));
+              createdDocs.push(doc);
+            } catch {
+              // Skip individual item errors without blocking room creation.
+            }
+            remainingFolders.splice(i, 1);
+            progressed = true;
+            break;
+          }
+          if (!progressed) break;
+        }
+
+        const standaloneFiles = standaloneSnapshot.filter((n) => n.type === "file");
+        for (const file of standaloneFiles) {
+          try {
+            const doc = await api.createFile({
+              name: file.name,
+              type: "file",
+              content: file.content ?? "",
+              language: file.language,
+              parentId: file.parentId ? idMap.get(file.parentId) || null : null,
+              roomId: room._id,
+            });
+            idMap.set(file.id, String(doc._id || doc.id));
+            createdDocs.push(doc);
+          } catch {
+            // Skip individual item errors without blocking room creation.
+          }
+        }
+      }
+
+      loadRoomFiles(createdDocs);
+      const mappedActiveId = previousActiveId ? idMap.get(previousActiveId) : undefined;
+      if (mappedActiveId) {
+        setActiveFile(mappedActiveId);
+      }
       const url = new URL(window.location.href);
       url.searchParams.set("room", room.roomId);
       window.history.replaceState({}, "", url.toString());
