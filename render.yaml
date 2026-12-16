@@ -19,9 +19,7 @@ services:
       - key: RUNNER_MODE
         value: judge0
       - key: JUDGE0_API_URL
-        value: https://judge0-ce.p.rapidapi.com
-      - key: JUDGE0_API_KEY
-        sync: false
+        value: https://ce.judge0.com
 
   - type: web
     name: ignis-frontend
